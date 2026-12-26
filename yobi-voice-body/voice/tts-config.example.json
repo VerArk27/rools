@@ -1,0 +1,17 @@
+{
+  "voice": "zh-CN-XiaoxiaoNeural",
+  "local_port": 9881,
+  "auto_start": true,
+  "mood_from_punctuation": true,
+  "speech_voice_note": "local=本地 GPT-SoVITS（旧）；edge=在线晓晓；sapi=系统慧慧；cosy=本地 CosyVoice2（本机用这个）",
+  "local_speed": 1.1,
+  "local_mood": "happy",
+  "engine": "cosy",
+  "local_pitch": 0,
+  "timbre": "xiaoyi",
+  "local_volume": 30,
+  "temperature": 1,
+  "top_k": 5,
+  "top_p": 1,
+  "allow_sapi": false
+}
