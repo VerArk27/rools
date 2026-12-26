@@ -25,8 +25,10 @@ yobi-voice-body/
 │  └─ smoke-test.ps1            ← 起服务 + 合成一句自检
 ├─ body/                        ← 大肥鱼身体的语音接入层
 │  ├─ tts.ps1                   ← ★ 桌宠调用的语音桥（从本机原版改成可移植，路径由安装脚本写入）
-│  ├─ install-body.ps1          ← clone 上游 DeepFish 身体 + 覆盖 tts.ps1 和 tray\FishTray 源码 + 设环境变量
-│  └─ tray\FishTray\            ← ★ Yobi 魔改的托盘界面完整源码（11 个文件：嗓音面板/滑块/试听/热缓存 + 闪屏修复）
+│  ├─ install-body.ps1          ← clone 上游 DeepFish 身体 + 覆盖 tts.ps1、tray\FishTray、src\FishPet + 设环境变量
+│  ├─ tray\FishTray\            ← ★ Yobi 魔改的托盘界面完整源码（11 个文件：嗓音面板/滑块/试听/热缓存 + 闪屏修复）
+│  ├─ src\FishPet\              ← ★ Yobi 魔改的 FishPet 完整源码（38 个文件：新增 Voice.cs + Bubble/PetWindow/Settings 等放音接入）
+│  └─ FishPet-接入点.md         ← ★ 上面这份源码的调用链、与上游的差异、编译注意（必须看）
 └─ (大肥鱼身体源码本身从上游拉：https://github.com/Rockau/DeepFish-desktop-pet)
 ```
 
@@ -84,17 +86,17 @@ powershell -ExecutionPolicy Bypass -File .\body\install-body.ps1 -VoiceDir "$env
 # 默认身体目录：%USERPROFILE%\大肥鱼插件；可加 -BodyDir "D:\某个普通文件夹"
 ```
 
-脚本会把上游 `Rockau/DeepFish-desktop-pet` clone 到 `%USERPROFILE%\大肥鱼插件`（已有就跳过），把 `body\tts.ps1` 中的 `__YOBI_TTS_ROOT__` 换成本机嗓音目录写进去；**同时把 `body\tray\FishTray` 的 11 个魔改界面源码文件覆盖到 `<身体>\tray\FishTray`**（覆盖前先把原来的整个目录备份为 `tray\FishTray.bak-时间戳`），并把同一路径写进 `MainWindow.xaml.cs` 的 `TtsRoot` 兜底值。还会设置用户环境变量 `YOBI_TTS_ROOT`、`YOBI_BODY_ROOT`。之后按上游 `%USERPROFILE%\大肥鱼插件\AGENTS.md` 完成剩余步骤（必须由用户本人同意许可并下载）：
+脚本会把上游 `Rockau/DeepFish-desktop-pet` clone 到 `%USERPROFILE%\大肥鱼插件`（已有就跳过），把 `body\tts.ps1` 中的 `__YOBI_TTS_ROOT__` 换成本机嗓音目录写进去；**同时做两份源码覆盖**：① `body\tray\FishTray` 的 11 个魔改界面文件 → `<身体>\tray\FishTray`（原目录备份为 `tray\FishTray.bak-时间戳`，并把嗓音路径写进 `MainWindow.xaml.cs` 的 `TtsRoot`）；② `body\src\FishPet` 的 38 个完整 FishPet 源码（新增 `Voice.cs`、`Bubble.cs` 调 `Voice.Speak`、`PetWindow.cs` 消费 `settings.Voice` 等）→ `<身体>\src\FishPet`（原目录备份为 `src\FishPet.bak-时间戳`，并把嗓音路径写进 `Voice.cs`；上游若存在冲突的 `PetWindow.Layer.cs` 会改名为 `.disabled-for-yobi-voice`）。还会设置用户环境变量 `YOBI_TTS_ROOT`、`YOBI_BODY_ROOT`。之后按上游 `%USERPROFILE%\大肥鱼插件\AGENTS.md` 完成剩余步骤（必须由用户本人同意许可并下载）：
 
 1. Live2D 模型：B站 [BV1KmxY66EZ3](https://www.bilibili.com/video/BV1KmxY66EZ3/) 的「大肥鱼公皮」，解压进 `model\`（模型有使用须知，**不要**再传到仓库）。
 2. Cubism SDK for Native：Live2D 官网 [下载](https://www.live2d.com/sdk/download/native/)，解压进 `sdk\`。
-3. 在身体目录跑 `powershell -ExecutionPolicy Bypass -File setup.ps1 -Check` 编译渲染器/桌宠/MCP/托盘。**如果 fubi 已经编译过上游原版**，只换托盘界面的话：`cd <身体>\tray\FishTray; dotnet build -c Release`，把新 `bin\Release\net10.0-windows\FishTray.exe`（及其 dll/pdb/runtimeconfig/deps）按上游 `setup.ps1` 的做法发布到 `<身体>\tray\app\`，重启托盘；或直接重跑 `setup.ps1 -Check`。
+3. 在身体目录跑 `powershell -ExecutionPolicy Bypass -File setup.ps1 -Check` 编译渲染器/桌宠/MCP/托盘。**如果 fubi 已经编译过上游原版**，换了托盘和 FishPet 源码后重新编译：`cd <身体>\tray\FishTray; dotnet build -c Release`，把新 `bin\Release\net10.0-windows\FishTray.exe` 等按上游 `setup.ps1` 的做法发布到 `<身体>\tray\app\`；`cd <身体>\src\FishPet; dotnet build -c Release` 产出新 `FishPet.exe/dll` 放到上游的 `bin\`（与现有其他 FishPet.*.dll 放一起）；然后重启桌宠和托盘（或直接重跑 `setup.ps1 -Check`）。2026-12-26 已在临时目录用上游 `086a507` 验证：`FishPet` 覆盖 + 禁用 Layer.cs 后 0 错误编译通过，`FishTray` 0 错误 1 个无害警告编译通过。
 4. 把 `bin\FishPet.Mcp.exe` 接到 Agent 的 MCP（名 `dafeiyu`），把 `prompt\身体说明.md` 的 `{称呼}`、`{名字}` 替换后放进人设。
 5. 最后让桌宠用本地嗓音：在托盘音色菜单选「本地嗓音」，或把 `settings.json` 的 `"Voice"` 改成 `"speech"`（注意：`tts.ps1` 认 `YOBI_TTS_ROOT`，没设时用安装脚本写死的路径）。
 
 ### 4. 身体 → 嗓音是怎么连的
 
-`FishPet`（上游 `src\FishPet\Voice.cs`）在正常说话时调用身体目录下的 `tts.ps1 -TextPath <txt> -WavPath <wav>`；我们的 `tts.ps1`：
+上游 `src\FishPet` 本来没有 `Voice.cs`，所以只换托盘不会出声（托盘只能发 `voice=speech`，身体没人消费）。本包 `body\src\FishPet\` 补上了整条链：`Settings.Voice` → `PetWindow.cs` 初始化/更新 `Voice.Mode` → `Bubble.cs` 在 `Speech` 出现时调 `Voice.Speak(plain, Line.CharactersPerSecond)` → `Voice.cs` 的 `speech` 分支后台跑 `SpeechFile()` → 调身体根目录的 `tts.ps1 -TextPath <txt> -WavPath <wav>` → wav 缓存到 `cache\voice\say-<FNV稳定哈希>.wav`（与 `warm_cache.py` 同算法）→ WPF Dispatcher 里 `MediaPlayer` 播放，播完气泡再收。**具体行号和与上游差异看 `body/FishPet-接入点.md`**。我们的 `tts.ps1`：
 
 - 读 `<VoiceDir>\config.json` 的 `engine`（`cosy`）、`timbre`、`local_mood`、`local_speed`、`local_volume`；
 - 先 `GET http://127.0.0.1:9882/health`；没起且 `auto_start=true` 就找 `<VoiceDir>\venv-cosy\Scripts\python.exe` 运行 `<VoiceDir>\cosy_service.py --serve`（等最多 180×0.8≈144 秒，冷启动更宽松）；
@@ -125,5 +127,5 @@ powershell -ExecutionPolicy Bypass -File .\body\install-body.ps1 -VoiceDir "$env
 ## 许可与来源
 
 - `voice/CosyVoice-main/` 是上游 [FunAudioLLM/CosyVoice](https://github.com/FunAudioLLM/CosyVoice) 的代码副本（2025-12 版），包内保留 `LICENSE`（Apache-2.0）；权重来自 ModelScope `iic/CosyVoice2-0.5B`，下载时需遵守模型页面许可。本包只分发参考音色小文件与脚本，不重传权重。
-- `body/tts.ps1` 与 `body/tray/FishTray/` 是 Yobi 本机在原版桌宠上做的本地嗓音桥与界面修改，随包移植（`MainWindow.xaml.cs`/`MainWindow.xaml`/`App.xaml.cs` 是在上游 PolyForm Noncommercial 1.0.0 代码上的本地修改，仅供同一家庭内部个人使用）；上游其余 DeepFish 代码/模型/SDK 不在本仓库内，从 `https://github.com/Rockau/DeepFish-desktop-pet` 获取。
+- `body/tts.ps1`、`body/tray/FishTray/`、`body/src/FishPet/` 是 Yobi 本机在原版桌宠上做的本地嗓音桥、托盘界面修改与 FishPet 放音接入（`MainWindow.xaml.cs`/`MainWindow.xaml`/`App.xaml.cs` 与 `src\FishPet` 各修改文件是在上游 PolyForm Noncommercial 1.0.0 代码上的本地修改，仅供同一家庭内部个人使用）；上游其余 DeepFish 代码/模型/SDK 不在本仓库内，从 `https://github.com/Rockau/DeepFish-desktop-pet` 获取。
 - 本目录里的代码改动由 Yobi 于 2026-12-26 打包；clean-machine 安装脚本未经 fubi 机器实测的部分会写「未验证」，有问题让 fubi 直接报错回来改。

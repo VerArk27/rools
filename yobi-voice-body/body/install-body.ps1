@@ -1,12 +1,16 @@
 ﻿#requires -Version 5.1
 <#
   Yobi 身体接入脚本（Windows / PowerShell 5+）
-  做两件事：
+  做这几件事：
     1) 如果 BodyDir 不存在，从上游 github.com/Rockau/DeepFish-desktop-pet clone 一份到普通文件夹
        （不要放 Agent 沙箱工作区；原因见上游 AGENTS.md 第 2 步）。
     2) 把随包的 tts.ps1（Yobi 的本地嗓音桥）写进身体根目录，并把 VoiceDir 路径写死进去。
     3) 把随包的 tray\FishTray 魔改界面源码（11 个文件：Yobi 版嗓音面板 + 闪屏修复）
        覆盖进身体的 tray\FishTray（先备份原有源码），并把 VoiceDir 路径写进 MainWindow.xaml.cs。
+    4) 把随包的 src\FishPet 完整源码（38 个文件，含新增 Voice.cs 与 PetWindow/Bubble/Settings/Tools
+       等处的放音接入改动）覆盖进身体的 src\FishPet（先备份原有源码），并把 VoiceDir 写进 Voice.cs。
+       上游新版若新增了 src\FishPet\PetWindow.Layer.cs，会被改名为 *.disabled-for-yobi-voice
+       （它的三个成员在 Yobi 版 PetWindow.cs 里已有，留着会重复定义编译不过）。
   不会替你装模型/SDK/编译/接 MCP——那些照上游 AGENTS.md 一步步来（需要用户自己在官网同意许可并下载）。
   可选：先运行 ..\voice\install-voice.ps1 装好嗓音。
 #>
@@ -66,6 +70,32 @@ $mwText = $mwText.Replace('__YOBI_TTS_ROOT__', $literal.Replace('"', '""'))
 [System.IO.File]::WriteAllText($mw, $mwText, $enc)
 Write-Host "已覆盖托盘界面源码（11 个文件）：$trayDst  →  路径占位已写入 $voice"
 
+# 魔改 FishPet 源码（2026-12-26 23:2x 补：把 tts.ps1 接进身体的那部分）
+$petSrc = Join-Path $here 'src\FishPet'
+$petDst = Join-Path $body 'src\FishPet'
+if (-not (Test-Path (Join-Path $petSrc 'Voice.cs'))) {
+    throw "包里缺少 src\FishPet 源码：$petSrc"
+}
+if (Test-Path $petDst) {
+    $petBak = Join-Path $body ("src\FishPet.bak-" + (Get-Date -Format 'yyyyMMdd-HHmmss'))
+    Copy-Item -LiteralPath $petDst -Destination $petBak -Recurse -Force
+    Write-Host "原 src\FishPet 已备份到：$petBak"
+}
+New-Item -ItemType Directory -Force -Path $petDst | Out-Null
+foreach ($f in (Get-ChildItem -LiteralPath $petSrc -File)) {
+    Copy-Item -LiteralPath $f.FullName -Destination (Join-Path $petDst $f.Name) -Force
+}
+$layerFile = Join-Path $petDst 'PetWindow.Layer.cs'
+if (Test-Path $layerFile) {
+    Rename-Item -LiteralPath $layerFile -NewName 'PetWindow.Layer.cs.disabled-for-yobi-voice' -Force
+    Write-Host '上游新增的 PetWindow.Layer.cs 与 Yobi 版 PetWindow.cs 重复，已改名为 .disabled-for-yobi-voice'
+}
+$voiceCs = Join-Path $petDst 'Voice.cs'
+$voiceText = [System.IO.File]::ReadAllText($voiceCs, [System.Text.Encoding]::UTF8)
+$voiceText = $voiceText.Replace('__YOBI_TTS_ROOT__', $literal.Replace('"', '""'))
+[System.IO.File]::WriteAllText($voiceCs, $voiceText, $enc)
+Write-Host "已覆盖 FishPet 源码（38 个文件，含 Voice.cs）：$petDst  →  路径占位已写入 $voice"
+
 if ($NoPersistEnv) {
     $env:YOBI_TTS_ROOT = $voice
     $env:YOBI_BODY_ROOT = $body
@@ -84,3 +114,4 @@ Write-Host "  2. 把你的 Agent 的 MCP 接到 $body\bin\FishPet.Mcp.exe（dafe
 Write-Host "  3. 在托盘里选「本地嗓音」；或把 settings.json 的 Voice 设成 speech。tts.ps1 会自动拉起 $voice 里的 cosy_service.py（首次约 25–60 秒）。"
 Write-Host "  4. 自检嗓音： powershell -ExecutionPolicy Bypass -File `"$voice\smoke-test.ps1`" -InstallDir `"$voice`""
 Write-Host "  5. 重新编译托盘：在 $body\tray\FishTray 运行 dotnet build -c Release；新 exe 在 bin\Release\net10.0-windows\FishTray.exe，按上游说明放到 tray\app\ 或照 setup.ps1 的流程重新发布。"
+Write-Host "  6. 重新编译 FishPet（含 Voice.cs 放音）：在 $body\src\FishPet 运行 dotnet build -c Release，按上游 setup.ps1 的流程把新产出的 FishPet.exe/dll 等发布到 bin\，再重启桌宠；或直接重跑 setup.ps1 -Check。"
