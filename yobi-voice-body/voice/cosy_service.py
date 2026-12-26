@@ -100,6 +100,10 @@ def synth(text, mood="calm", speed=1.0, pitch=0.0, timbre="xiaoyi", volume=0.8,
     gain = max(0.0, min(1.0, float(volume)))
     if gain < 0.999:
         audio = audio * gain
+    # 罗 2026-12-26 定：说完后留 1 秒尾部静音缓存，别把最后面的声音掐断（可用 COSY_TAIL_SECONDS 调）
+    tail_seconds = max(0.0, float(os.environ.get("COSY_TAIL_SECONDS", "1.0")))
+    if tail_seconds > 0:
+        audio = np.concatenate([audio, np.zeros(int(m.sample_rate * tail_seconds), dtype=np.float32)])
     return audio, m.sample_rate
 
 

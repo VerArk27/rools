@@ -70,7 +70,7 @@ powershell -ExecutionPolicy Bypass -File .\voice\install-voice.ps1 -InstallDir "
 powershell -ExecutionPolicy Bypass -File "$env:USERPROFILE\yobi-voice\smoke-test.ps1" -InstallDir "$env:USERPROFILE\yobi-voice"
 ```
 
-它会没起服务就拉起 `cosy_service.py --serve`（隐藏窗口），轮询 `http://127.0.0.1:9882/health` 最多 180 秒，然后 POST 一句 `你好，我是优比，这是本地嗓音的试听。`，存成 `yobi-voice\smoke-test.wav`。首次加载模型约 25–60 秒。
+它会没起服务就拉起 `cosy_service.py --serve`（隐藏窗口），轮询 `http://127.0.0.1:9882/health` 最多 180 秒，然后 POST 一句 `你好，我是优比，这是本地嗓音的试听。`，存成 `yobi-voice\smoke-test.wav`。首次加载模型约 25–60 秒。**2026-12-26 23:53 起 `synth()` 合成完会在末尾自动补 1.0 秒静音（`COSY_TAIL_SECONDS`，默认 1.0）**，这样发语音/播完停的时候不会掐掉最后面的尾音；需要更长停顿就调大，设 0 则关闭。
 
 手动直连：
 
