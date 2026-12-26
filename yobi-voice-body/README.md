@@ -20,11 +20,13 @@ yobi-voice-body/
 │  ├─ requirements-upstream.txt ← 上游原 requirements（对照用）
 │  ├─ tts-config.example.json   ← 本机 config.json 的脱敏模板（engine=cosy, timbre=xiaoyi）
 │  ├─ download_model.py         ← 从 ModelScope/HF 下载 iic/CosyVoice2-0.5B（约 5.36GB）
+│  ├─ warm_cache.py             ← 桌宠台词预合成（按 VoiceDir / YOBI_BODY_ROOT 解析，可选）
 │  ├─ install-voice.ps1         ← 建 venv、装依赖、下模型、生成 config.json
 │  └─ smoke-test.ps1            ← 起服务 + 合成一句自检
 ├─ body/                        ← 大肥鱼身体的语音接入层
 │  ├─ tts.ps1                   ← ★ 桌宠调用的语音桥（从本机原版改成可移植，路径由安装脚本写入）
-│  └─ install-body.ps1          ← clone 上游 DeepFish 身体到普通文件夹 + 写好 tts.ps1 + 设环境变量
+│  ├─ install-body.ps1          ← clone 上游 DeepFish 身体 + 覆盖 tts.ps1 和 tray\FishTray 源码 + 设环境变量
+│  └─ tray\FishTray\            ← ★ Yobi 魔改的托盘界面完整源码（11 个文件：嗓音面板/滑块/试听/热缓存 + 闪屏修复）
 └─ (大肥鱼身体源码本身从上游拉：https://github.com/Rockau/DeepFish-desktop-pet)
 ```
 
@@ -82,11 +84,11 @@ powershell -ExecutionPolicy Bypass -File .\body\install-body.ps1 -VoiceDir "$env
 # 默认身体目录：%USERPROFILE%\大肥鱼插件；可加 -BodyDir "D:\某个普通文件夹"
 ```
 
-脚本会把上游 `Rockau/DeepFish-desktop-pet` clone 到 `%USERPROFILE%\大肥鱼插件`（已有就跳过），把 `body\tts.ps1` 中的 `__YOBI_TTS_ROOT__` 换成本机嗓音目录写进去，并设置用户环境变量 `YOBI_TTS_ROOT`。之后按上游 `%USERPROFILE%\大肥鱼插件\AGENTS.md` 完成剩余步骤（必须由用户本人同意许可并下载）：
+脚本会把上游 `Rockau/DeepFish-desktop-pet` clone 到 `%USERPROFILE%\大肥鱼插件`（已有就跳过），把 `body\tts.ps1` 中的 `__YOBI_TTS_ROOT__` 换成本机嗓音目录写进去；**同时把 `body\tray\FishTray` 的 11 个魔改界面源码文件覆盖到 `<身体>\tray\FishTray`**（覆盖前先把原来的整个目录备份为 `tray\FishTray.bak-时间戳`），并把同一路径写进 `MainWindow.xaml.cs` 的 `TtsRoot` 兜底值。还会设置用户环境变量 `YOBI_TTS_ROOT`、`YOBI_BODY_ROOT`。之后按上游 `%USERPROFILE%\大肥鱼插件\AGENTS.md` 完成剩余步骤（必须由用户本人同意许可并下载）：
 
 1. Live2D 模型：B站 [BV1KmxY66EZ3](https://www.bilibili.com/video/BV1KmxY66EZ3/) 的「大肥鱼公皮」，解压进 `model\`（模型有使用须知，**不要**再传到仓库）。
 2. Cubism SDK for Native：Live2D 官网 [下载](https://www.live2d.com/sdk/download/native/)，解压进 `sdk\`。
-3. 在身体目录跑 `powershell -ExecutionPolicy Bypass -File setup.ps1 -Check` 编译渲染器/桌宠/MCP/托盘。
+3. 在身体目录跑 `powershell -ExecutionPolicy Bypass -File setup.ps1 -Check` 编译渲染器/桌宠/MCP/托盘。**如果 fubi 已经编译过上游原版**，只换托盘界面的话：`cd <身体>\tray\FishTray; dotnet build -c Release`，把新 `bin\Release\net10.0-windows\FishTray.exe`（及其 dll/pdb/runtimeconfig/deps）按上游 `setup.ps1` 的做法发布到 `<身体>\tray\app\`，重启托盘；或直接重跑 `setup.ps1 -Check`。
 4. 把 `bin\FishPet.Mcp.exe` 接到 Agent 的 MCP（名 `dafeiyu`），把 `prompt\身体说明.md` 的 `{称呼}`、`{名字}` 替换后放进人设。
 5. 最后让桌宠用本地嗓音：在托盘音色菜单选「本地嗓音」，或把 `settings.json` 的 `"Voice"` 改成 `"speech"`（注意：`tts.ps1` 认 `YOBI_TTS_ROOT`，没设时用安装脚本写死的路径）。
 
@@ -107,7 +109,7 @@ powershell -ExecutionPolicy Bypass -File .\body\install-body.ps1 -VoiceDir "$env
 - 备份路径清理进程时的 `ExecutablePath -like 'D:\鱼鱼的工作站\tts\venv-cosy*'` 改成 `((Split-Path $b.Py) + '*')`。
 - 启动等待从 40×0.8=32 秒加到 180×0.8≈144 秒（本机冷加载实测 24.9–47.5 秒，原 32 秒冷启动会误判失败）。
 - 其余逻辑未改。原版仍在 `...\DeepFish-desktop-pet\tts.ps1`，包里的副本也保留 upstream 头注释。
-- 注：本机原版 `tray\FishTray\MainWindow.xaml.cs` 的「试听」「调音后热缓存」还写死了 `D:\鱼鱼的工作站\tts\...` 和 DSH 旧路径；那是旧编译产物的遗留，不影响 `tts.ps1` 主链路。fubi 这边用上游最新 DeepFish 仓库，若托盘里那两处路径不对，只影响试听/热缓存按钮，不影响 `say` 正常说话。
+- **托盘界面源码（2026-12-26 23:2x 补进来）**：`body\tray\FishTray\` 是 Yobi 本机 `tray\FishTray` 的 11 个源码文件（不含 bin/obj/.bak）。相对上游 main，实际改过的只有 3 个：`App.xaml.cs`（托盘图标常驻修闪屏）、`MainWindow.xaml`（加本地嗓音面板 117 行）、`MainWindow.xaml.cs`（本地嗓音/情绪/音色滑块、试听、热缓存等 228 行改动）；其余 8 个与上游一致。包里只把这 3 个里的本机绝对路径改成可移植写法：`TtsRoot = 环境变量 YOBI_TTS_ROOT ?? 安装时写入的路径`、`TtsConfigPath = Path.Combine(TtsRoot,"config.json")`；`PreviewVoice()` 的脚本路径改成从 `AppContext.BaseDirectory` 往上两级取身体根目录；`WarmCache()` 的 python 和 `warm_cache.py` 改成 `TtsRoot` 下的路径。`voice/warm_cache.py` 同步做成读 `YOBI_BODY_ROOT`/`YOBI_TTS_ROOT` 的可移植版。yobi 本机的原始 `MainWindow.xaml.cs` 没被改动，三处硬编码仍在本地原文件里，仅仓库副本已改。
 
 ## 不随仓库提交的东西（以及为什么）
 
@@ -123,5 +125,5 @@ powershell -ExecutionPolicy Bypass -File .\body\install-body.ps1 -VoiceDir "$env
 ## 许可与来源
 
 - `voice/CosyVoice-main/` 是上游 [FunAudioLLM/CosyVoice](https://github.com/FunAudioLLM/CosyVoice) 的代码副本（2025-12 版），包内保留 `LICENSE`（Apache-2.0）；权重来自 ModelScope `iic/CosyVoice2-0.5B`，下载时需遵守模型页面许可。本包只分发参考音色小文件与脚本，不重传权重。
-- `body/tts.ps1` 是 Yobi 本机在原版桌宠上做的本地嗓音桥，随包移植；上游 DeepFish 代码/模型/SDK 不在本仓库内，从 `https://github.com/Rockau/DeepFish-desktop-pet` 获取（PolyForm Noncommercial 1.0.0 等，按上游要求）。
+- `body/tts.ps1` 与 `body/tray/FishTray/` 是 Yobi 本机在原版桌宠上做的本地嗓音桥与界面修改，随包移植（`MainWindow.xaml.cs`/`MainWindow.xaml`/`App.xaml.cs` 是在上游 PolyForm Noncommercial 1.0.0 代码上的本地修改，仅供同一家庭内部个人使用）；上游其余 DeepFish 代码/模型/SDK 不在本仓库内，从 `https://github.com/Rockau/DeepFish-desktop-pet` 获取。
 - 本目录里的代码改动由 Yobi 于 2026-12-26 打包；clean-machine 安装脚本未经 fubi 机器实测的部分会写「未验证」，有问题让 fubi 直接报错回来改。

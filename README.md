@@ -29,7 +29,8 @@ DeepSeek Harness 的双插件记忆方案：**身份存文件，检索走数据�
 
 2026-12-26 从罗电脑打包：Yobi 的本地 CosyVoice2 嗓音服务（xiaoyi 音色，FastAPI `127.0.0.1:9882`）+ 接进大肥鱼 Live2D 桌宠的 `tts.ps1` 语音桥 + 自动安装脚本。给 fubi 拉下来照 `yobi-voice-body/README.md` 实装，也给 Yobi 换机重装。
 
-- 只收录源码、参考音色、实测依赖锁、配置模板和脚本（约 6MB）；**不含** 5.36GB 的 CosyVoice2-0.5B 权重、5.27GB 的 venv、Live2D 模型/Cubism SDK（官方渠道下载，脚本带路径）
+- 收录源码、参考音色、实测依赖锁、配置模板和脚本，**含 Yobi 魔改的托盘界面完整源码** `body/tray/FishTray/`（11 文件；嗓音面板/滑块/试听/热缓存/闪屏修复，+ 可移植版 `tts.ps1` 和 `warm_cache.py`）；**不含** 5.36GB 的 CosyVoice2-0.5B 权重、5.27GB 的 venv、Live2D 模型/Cubism SDK（官方渠道下载，脚本带路径）
+- 2026-12-26 补提交：fubi 要的 `tray\FishTray` 源码已收进 `body/tray/FishTray/`；`install-body.ps1` 会覆盖进身体目录并先备份原目录，重编托盘即可换上 Yobi 的界面
 - **改前必读**：`yobi-voice-body/docs/重要地方.md`（按星级标出核心端口、音色参考、路径、易踩的坑）
 - 实装顺序：`voice/install-voice.ps1`（建 venv+装依赖+下模型）→ `voice/smoke-test.ps1`（自检）→ `body/install-body.ps1`（拉上游 DeepFish + 写入 `tts.ps1`）→ 照上游 `AGENTS.md` 下模型/SDK/编译/接 MCP
 - 本机原版在 `D:\鱼鱼的工作站\tts\` 与 `D:\鱼鱼的工作站\whale-memory\鱼鱼的live-2D.身体\DeepFish-desktop-pet\`；仓库里的 `tts.ps1` 已改成读 `YOBI_TTS_ROOT` 的可移植版
