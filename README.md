@@ -46,3 +46,9 @@ DeepSeek Harness 的双插件记忆方案：**身份存文件，检索走数据�
 - 用途：作者平时清内存用；要参考就解压看看，不用强制装
 
 以后再有工具，往这个目录加，文件名带日期。
+
+---
+
+## yobi-tools-20261231
+
+Yobi 自用的晚间主动消息脚本与作业小工具（`yobi-evening-proactive`、`yobi-evening-send`、`linalg_column_ops` 等）。按 ARK 要求，E 盘备份只留工具清单与骨架；脚本副本推到本仓库，私聊目标 ID 与环境相关路径已改成环境变量/占位符，不包含凭据。详见目录内 README。
